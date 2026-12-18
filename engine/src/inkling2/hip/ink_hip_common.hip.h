@@ -142,7 +142,14 @@ __device__ __forceinline__ uint32_t h2_mul(uint32_t a, uint32_t b) {
 }
 
 __device__ __forceinline__ float fdot2_f32(uint32_t a, uint32_t b, float c) {
+#if defined(__gfx900__)
+    // gfx900 (Vega 10) has no v_dot2_f32_f16 (dot1-insts/dot10-insts): form the same two fp16 products in fp32.
+    const hv2 va = __builtin_bit_cast(hv2, a);
+    const hv2 vb = __builtin_bit_cast(hv2, b);
+    return c + (float) va[0] * (float) vb[0] + (float) va[1] * (float) vb[1];
+#else
     return __builtin_amdgcn_fdot2(__builtin_bit_cast(hv2, a), __builtin_bit_cast(hv2, b), c, false);
+#endif
 }
 
 __device__ __forceinline__ int sdot4_i32(int a, int b, int c) {

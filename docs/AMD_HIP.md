@@ -38,6 +38,7 @@ runs are not supported. Use the [package table](#ready-made-packages) to match y
 | Ryzen AI Max (Strix Halo) | gfx1151 | [STRIX_HALO.md](STRIX_HALO.md) |
 | Radeon 780M / 760M | gfx1103 | Linux, opt-in build: [RADEON_780M.md](RADEON_780M.md) |
 | Instinct MI50 / MI60, Radeon VII | gfx906 | Source build, community-tested ([gfx906](#gfx906-instinct-mi50--mi60-radeon-vii-wave64-built-from-source)) |
+| Radeon PRO WX 9100 / Vega 10 | gfx900 | Source build, wave64 compat ([gfx900](#gfx900-radeon-pro-wx-9100--vega-10-wave64-built-from-source)) |
 
 Strix Point (890M / 880M, gfx1150) and Krackan (860M / 840M, gfx1152) are named and not supported by setup. RDNA1
 (gfx1012) builds by hand: [OLDER_GPUS.md](OLDER_GPUS.md#amd-building-gfx906-and-gfx1012).
@@ -645,6 +646,47 @@ The other switches act only when `STRATA_RDNA23=1` took the card:
 Two existing settings change with it: `STRATA_Q4_OPT` (the qwen4-opt kernels of a HIP q4_lite build run only on these cards with
 `STRATA_RDNA23=1`; `STRATA_Q4_OPT=0` turns them off) and `STRATA_KQ512_MIN` (the token floor of the AVX-512 CPU expert rows is 1
 instead of 8).
+
+## gfx900 (Radeon PRO WX 9100 / Vega 10): wave64, built from source
+
+gfx900 is Vega 10, wave64, without WMMA, `v_dot4_i32_i8`, `v_dot2_f32_f16` or the RDNA wave32
+semantics. It uses the same wave64 CUDA-compat layer as gfx906 (`-DSTRATA_HIP_GFX906=ON`), which maps
+a CUDA warp to a logical 32-lane half of the 64-lane wavefront; the `__dp4a` fallback and the Inkling
+`fdot2` fallback are scalar fp32 arithmetic. A wave32 card seen by this build is refused at start; the
+Qwen3.6 family is not part of this build.
+
+Build the main engine, Inkling-2-Mini and the Qwen4 standalone host for gfx900 with AMD's TheRock
+`gfx900` wheel channel (ROCm 7.14, no sudo):
+
+```sh
+python3 -m venv .venv-rocm
+.venv-rocm/bin/pip install --index-url https://rocm.nightlies.amd.com/v2/gfx900/ \
+  "rocm[libraries,devel]==7.14.0a20260612"
+ROOT=$(.venv-rocm/bin/rocm-sdk path --root)
+LIBS=$PWD/.venv-rocm/lib/python3.*/site-packages/_rocm_sdk_libraries_gfx900/lib
+
+cmake -S engine -B build-gfx900 -DCMAKE_BUILD_TYPE=Release \
+  -DSTRATA_HIP_GFX906=ON -DCMAKE_HIP_ARCHITECTURES=gfx900 -DSTRATA_BUILD_TESTS=OFF \
+  -DCMAKE_HIP_COMPILER=$ROOT/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=$ROOT \
+  -DCMAKE_C_COMPILER=/usr/bin/gcc -DCMAKE_CXX_COMPILER=/usr/bin/g++ \
+  -DCMAKE_PREFIX_PATH="$ROOT;$LIBS" \
+  -DCMAKE_HIP_FLAGS="-isystem $ROOT/include --rocm-path=$ROOT --rocm-device-lib-path=$ROOT/amdgcn/bitcode"
+cmake --build build-gfx900 --target strata strata-inkling -j4
+
+cmake -S engine/src/q4lite -B build-q4lite-gfx900 -DCMAKE_BUILD_TYPE=Release \
+  -DQ4LITE_HIP=ON -DQ4LITE_HIP_ARCH=gfx900 -DQ4LITE_HIP_WAVE64=ON \
+  -DCMAKE_HIP_COMPILER=$ROOT/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=$ROOT \
+  -DCMAKE_C_COMPILER=/usr/bin/gcc -DCMAKE_CXX_COMPILER=/usr/bin/g++ \
+  -DCMAKE_PREFIX_PATH="$ROOT;$LIBS" \
+  -DCMAKE_HIP_FLAGS="-isystem $ROOT/include --rocm-path=$ROOT --rocm-device-lib-path=$ROOT/amdgcn/bitcode"
+cmake --build build-q4lite-gfx900 --target strata-q4-lite -j4
+```
+
+Run with `LD_LIBRARY_PATH=$ROOT/lib:$LIBS` (or a wrapper that sets it and executes the binary).
+Tested build: `strata-inkling` served Inkling-2-Mini SQ-10 (128K, fp16 KV) at 33 tok/s decode, 61 tok/s
+prompt at 1.3K tokens; `strata-q4-lite` served Qwen4-35B-A3B Compact v2 with the Q4 PLE table (32K, int8
+KV) at ~71 tok/s decode and ~132 tok/s prompt. No correctness/parity suite was run on gfx900; this is a
+bring-up result on one Radeon PRO WX 9100 16 GB.
 
 ## gfx906 (Instinct MI50 / MI60, Radeon VII): wave64, built from source
 

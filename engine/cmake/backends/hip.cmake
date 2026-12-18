@@ -15,12 +15,22 @@ macro(strata_hip_gfx906_toolchain)
   target_link_libraries(CUDA::cudart INTERFACE hip::host)
   target_compile_definitions(CUDA::cudart INTERFACE STRATA_HIP_GFX906=1 __HIP_PLATFORM_AMD__=1)
   target_include_directories(CUDA::cudart BEFORE INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat)
+  # CUDA's nvcc pre-includes cuda_runtime.h (so __forceinline__, __shfl_* and the like exist before any kernel header);
+  # HIP clang does not, and some kernel headers are included before <cuda_runtime.h>. Pre-include the compat header for
+  # HIP compilation, as the wave32 strata_hip_runtime target does.
+  file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat/cuda_runtime.h" _strata_hip_wave64_force)
+  target_compile_options(CUDA::cudart INTERFACE
+    "$<$<COMPILE_LANGUAGE:HIP>:-include>" "$<$<COMPILE_LANGUAGE:HIP>:${_strata_hip_wave64_force}>")
   add_library(CUDA::cublas INTERFACE IMPORTED)
   target_link_libraries(CUDA::cublas INTERFACE roc::hipblas CUDA::cudart)
   set(CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat)
   include_directories(BEFORE ${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat)
   add_compile_definitions(STRATA_HIP_GFX906=1)
-  message(STATUS "Strata: HIP (gfx906 compat) enabled, arch ${CMAKE_HIP_ARCHITECTURES}")
+  string(REPLACE ";" "," STRATA_HIP_ARCHS "${CMAKE_HIP_ARCHITECTURES}")
+  if(NOT DEFINED STRATA_ROCM_PATH AND DEFINED CMAKE_HIP_COMPILER_ROCM_ROOT)
+    set(STRATA_ROCM_PATH "${CMAKE_HIP_COMPILER_ROCM_ROOT}")
+  endif()
+  message(STATUS "Strata: HIP (wave64 compat: gfx906/gfx900) enabled, arch ${CMAKE_HIP_ARCHITECTURES}")
   set(_strata_gpu_runtime_target CUDA::cudart)
   set(_strata_gpu_blas_target CUDA::cublas)
   set(_strata_gpu_include_directories ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})

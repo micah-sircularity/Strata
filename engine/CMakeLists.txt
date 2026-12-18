@@ -95,12 +95,12 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(STRATA_ENABLE_CUDA "Build the CUDA targets (Phase 2+)" OFF)
-# AMD gfx906 (MI50, wave64): the same .cu sources compiled as HIP through the gfx906 compat layer.  The CUDA runtime and
-# cuBLAS names are mapped by the headers in include/strata/platform/hip_compat/, which go first on the include path,
-# and CUDA::cudart / CUDA::cublas become aliases of HIP's targets, so every CUDA target below stays as it is.  This is
-# separate from STRATA_ENABLE_HIP (the wave32 RDNA backend): with it on, STRATA_ENABLE_CUDA is on and
-# STRATA_ENABLE_HIP stays off, so every "CUDA" branch of the tree is the one taken.
-option(STRATA_HIP_GFX906 "Build the CUDA targets for AMD gfx906 through HIP (wave64 compat layer)" OFF)
+# AMD gfx906 (MI50/Radeon VII) and gfx900 (Vega 10 / Radeon PRO WX 9100), wave64: the same .cu sources compiled as HIP through
+# the wave64 compat layer.  The CUDA runtime and cuBLAS names are mapped by the headers in include/strata/platform/hip_compat/,
+# which go first on the include path, and CUDA::cudart / CUDA::cublas become aliases of HIP's targets, so every CUDA target
+# below stays as it is.  This is separate from STRATA_ENABLE_HIP (the wave32 RDNA backend): with it on, STRATA_ENABLE_CUDA is
+# on and STRATA_ENABLE_HIP stays off, so every "CUDA" branch of the tree is the one taken.
+option(STRATA_HIP_GFX906 "Build the CUDA targets for AMD gfx906/gfx900 through HIP (wave64 compat layer)" OFF)
 if(STRATA_HIP_GFX906)
   if(STRATA_ENABLE_HIP)
     message(FATAL_ERROR "STRATA_HIP_GFX906 and STRATA_ENABLE_HIP are separate backends; enable only one")

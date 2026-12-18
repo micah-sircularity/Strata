@@ -42,6 +42,7 @@ too and cannot hold any of the model.
 | RX 5700, 6 GB RX 5600 (RDNA1) | gfx1010 | as above; a 6 GB card leaves about 50 expert slots |
 | Radeon PRO V520 / Pro 5600M (RDNA1) | gfx1011 | built by hand: `-DCMAKE_HIP_ARCHITECTURES=gfx1011`; builds with 0 errors, untested on hardware |
 | Instinct MI50 / MI60, Radeon VII | gfx906 (wave64) | built by hand: `-DSTRATA_HIP_GFX906=ON` |
+| Radeon PRO WX 9100 / Vega 10 | gfx900 (wave64) | built by hand: `-DSTRATA_HIP_GFX906=ON` and `-DCMAKE_HIP_ARCHITECTURES=gfx900`; TheRock `gfx900` wheels, `strata-q4-lite` with `-DQ4LITE_HIP_WAVE64=ON` ([AMD_HIP.md](AMD_HIP.md#gfx900-radeon-pro-wx-9100--vega-10-wave64-built-from-source)) |
 
 ### Maxwell (sm_52)
 
